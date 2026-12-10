@@ -4,5 +4,7 @@
 export function formatTimestamp(ts: number | string): string {
   const date = typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
   if (Number.isNaN(date.getTime())) return String(ts);
-  return date.toLocaleString();
+  // toLocaleString() inserts a comma between date and time (e.g.
+  // "12/10/2026, 8:13:14 PM") — drop it for a cleaner "12/10/2026 8:13:14 PM".
+  return date.toLocaleString().replace(",", "");
 }
