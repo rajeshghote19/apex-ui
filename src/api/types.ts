@@ -15,6 +15,7 @@ export interface VerifiedClaim {
   client: string | null;
   statement: string;
   score: number | null; // 0-100 KB relevance score
+  reasoning?: string | null; // orchestrator-authored one-liner, shown as a hover tooltip — never gate-verified
 }
 
 export interface DroppedClaim {
@@ -71,6 +72,10 @@ export interface PitchPackSession {
     structured?: PitchPackResult;
   } | null;
   error?: string;
+  // Only present while status is "pending" — the run's current stage, from
+  // main.py's _record_progress (e.g. "evidence_gather_started").
+  stage?: string;
+  stage_detail?: string;
 }
 
 // No role is sent in the request body — single bid-manager role, resolved
