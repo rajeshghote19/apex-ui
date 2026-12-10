@@ -3,13 +3,18 @@
 // RFP referenced in apex-backend/docs/plan.md Phase 7: 6 asks, 27 verified
 // claims, 0 gaps). Numbers/wording here are illustrative stand-ins for the
 // real retrieval output, not the actual case-study text.
-import type { PitchPackResult, AuditEvent } from "../api/types";
+import type { PitchPackResult, AuditEvent, SessionSummary } from "../api/types";
 
 export const MOCK_SESSION_ID = "mock-session-1";
+
+export const MOCK_SESSIONS: SessionSummary[] = [
+  { session_id: MOCK_SESSION_ID, started_at: 1796930734.12, last_event: 1796930980.1, event_count: 3 },
+];
 
 export const MOCK_PITCH_PACK: PitchPackResult = {
   total_gaps: 0,
   total_dropped: 2,
+  coverage: { quick_win: 2, low_effort: 4, high_effort: 0, gap: 0, total: 6 },
   asks: [
     {
       ask: "Omnichannel CRM platform covering email, SMS, and push with unified customer profiles",
