@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 // Maps the backend's raw stage event names (main.py's _record_progress) to
 // a fixed checkpoint list. Ask/claim counts aren't known up front, so this
 // highlights the furthest-reached checkpoint rather than a precise percentage.
@@ -21,32 +23,46 @@ function stepIndexForStage(stage?: string): number {
 
 export function ProgressIndicator({ stage, stageDetail }: { stage?: string; stageDetail?: string }) {
   const activeIndex = stepIndexForStage(stage);
+  // Circle columns are "auto" width (sized to the circle itself); line
+  // columns are "1fr" (share remaining space). Two full rows of cells are
+  // laid out against this same column template (circles+lines, then
+  // labels+gaps) so each label's column exactly matches its circle's
+  // column, regardless of label text length — that's what keeps the
+  // connector line centered on the circles instead of the whole step block.
+  const columns = STEPS.map((_, i) => (i < STEPS.length - 1 ? "auto 1fr" : "auto")).join(" ");
 
   return (
     <div>
-      <div className="flex items-center">
+      <div className="grid items-center" style={{ gridTemplateColumns: columns }}>
         {STEPS.map((step, i) => (
-          <div key={step.key} className="flex flex-1 items-center">
-            <div className="flex flex-col items-center gap-1.5">
-              <span
-                className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                  i < activeIndex
-                    ? "bg-indigo-600 text-white"
-                    : i === activeIndex
-                    ? "border-2 border-indigo-600 bg-white text-indigo-600"
-                    : "border border-slate-200 bg-slate-50 text-slate-400"
-                }`}
-              >
-                {i < activeIndex ? "✓" : i + 1}
-              </span>
-              <span className={`text-[11px] font-medium ${i <= activeIndex ? "text-slate-700" : "text-slate-400"}`}>
-                {step.label}
-              </span>
-            </div>
+          <Fragment key={step.key}>
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                i < activeIndex
+                  ? "bg-indigo-600 text-white"
+                  : i === activeIndex
+                  ? "border-2 border-indigo-600 bg-white text-indigo-600"
+                  : "border border-slate-200 bg-slate-50 text-slate-400"
+              }`}
+            >
+              {i < activeIndex ? "✓" : i + 1}
+            </span>
             {i < STEPS.length - 1 && (
-              <div className={`mx-1 h-0.5 flex-1 ${i < activeIndex ? "bg-indigo-600" : "bg-slate-200"}`} />
+              <div className={`mx-1 h-0.5 ${i < activeIndex ? "bg-indigo-600" : "bg-slate-200"}`} />
             )}
-          </div>
+          </Fragment>
+        ))}
+        {STEPS.map((step, i) => (
+          <Fragment key={`${step.key}-label`}>
+            <span
+              className={`mt-1.5 block whitespace-nowrap text-center text-[11px] font-medium ${
+                i <= activeIndex ? "text-slate-700" : "text-slate-400"
+              }`}
+            >
+              {step.label}
+            </span>
+            {i < STEPS.length - 1 && <span />}
+          </Fragment>
         ))}
       </div>
       {stageDetail && <p className="mt-3 truncate text-xs text-slate-500">{stageDetail}</p>}
