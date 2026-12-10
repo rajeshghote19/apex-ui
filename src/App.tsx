@@ -12,6 +12,10 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  function sleep(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
   async function handleSubmit(rfpText: string, role: Role) {
     setSubmitting(true);
     setErrorMsg(null);
@@ -25,10 +29,15 @@ export default function App() {
       const { session_id } = await submitPitchPack(rfpText, role);
       setSessionId(session_id);
       setApiKey(key);
-      // POST /pitch-packs is synchronous in the current MVP (api.py runs
-      // the agent in-request and returns once done) — one fetch is enough.
-      // Kept as a separate GET so this still works once that becomes async.
-      const result = await getPitchPack(session_id, key);
+      // POST /pitch-packs returns immediately — the agent run happens in a
+      // background task on the backend. Poll until it's no longer pending
+      // (mocks resolve to "done" on the first check, so this is a no-op
+      // extra round trip in mock mode, not a behavior change there).
+      let result = await getPitchPack(session_id, key);
+      while (result.status === "pending") {
+        await sleep(3000);
+        result = await getPitchPack(session_id, key);
+      }
       setSession(result);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));

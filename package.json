@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 8510",
     "build": "tsc -b && vite build",
-    "demo": "npm run build && cd dist && python3 -m http.server 8510 --bind 127.0.0.1"
+    "demo": "npm run build && cd dist && python3 ../scripts/serve.py 8510"
   },
   "dependencies": {
     "react": "^18.3.1",

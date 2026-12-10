@@ -44,7 +44,16 @@ async function request<T>(path: string, init: RequestInit & { apiKey?: string } 
   const { apiKey, ...rest } = init;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (apiKey) headers["X-Apex-Api-Key"] = apiKey;
-  const res = await fetch(`${API_BASE}${path}`, { ...rest, headers: { ...headers, ...rest.headers } });
+  // cache: "no-store" matters specifically for the polling GET
+  // (getPitchPack): the browser repeats the exact same URL every 3s with no
+  // Cache-Control response header from api.py, and heuristic HTTP caching
+  // can serve the first "pending" response back forever without a real
+  // network request — this was indistinguishable from the run hanging.
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...rest,
+    cache: "no-store",
+    headers: { ...headers, ...rest.headers },
+  });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`${res.status} ${res.statusText}: ${body}`);

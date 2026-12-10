@@ -89,12 +89,14 @@ backend. The same key used to create a session must be reused for every later ca
 - **Feedback loop UI** (kept/dropped checkboxes + won/lost) matches the `POST
   .../feedback` contract exactly (`FeedbackClaim[]` + optional `result`), ready for Phase 4's
   re-ranking loop once wired to the live backend.
+- **Async submission with polling**: `POST /pitch-packs` returns `session_id` immediately; the
+  agent run happens in a backend-side task. `App.tsx` polls `GET /pitch-packs/{id}` every 3s
+  until `status` leaves `"pending"`. Needed because a real run (4 specialist agents + Guardrails
+  + deck render) regularly takes well over a minute — longer than this workshop's CloudFront
+  proxy holds a client connection open, which silently killed the old synchronous call mid-run.
 
-## Not yet built (next steps once backend `/pitch-packs/{id}` is fixed)
+## Not yet built
 
-- Async polling: `api.py`'s `POST /pitch-packs` is currently synchronous (runs the whole agent
-  before responding), so `App.tsx` does one submit + one fetch. If that becomes async, add
-  polling with a status spinner.
 - `.docx` upload currently requires pasting text (or a `.txt`/`.md` file) — `.docx` text
   extraction happens server-side today; wiring a real file upload needs `POST /pitch-packs` to
   accept multipart instead of `{rfp_text}` JSON, or client-side `.docx` parsing.

@@ -5,8 +5,13 @@ import react from "@vitejs/plugin-react";
 // index.html's asset URLs (/app/8510/assets/...), which is what the browser
 // needs since it requests absolute URLs. Those get served by `scripts/serve.py`
 // (see package.json's "demo" script), a dumb static file server that serves
-// dist/ files by their literal path with no base-matching logic — exactly
-// what's needed behind the workshop nginx proxy at $WORKSHOP_URL/app/8510/,
+// dist/ files by their literal path with no base-matching logic, and sends
+// Cache-Control: no-store on everything — without that, this workshop's
+// CloudFront distribution caches index.html (and the hashed JS it
+// references) at the edge, so a later rebuild silently keeps serving the
+// old bundle through $WORKSHOP_URL even though 127.0.0.1:8510 shows the new
+// one. This is exactly what's needed behind the workshop nginx proxy at
+// $WORKSHOP_URL/app/8510/,
 // which strips the /app/8510/ prefix before forwarding (so the backend must
 // NOT also expect that prefix, unlike Vite's own dev server / preview, which
 // both enforce base-prefixed routing and 404/redirect once the proxy strips
