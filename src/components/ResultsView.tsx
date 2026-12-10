@@ -2,16 +2,15 @@ import { useMemo, useState } from "react";
 import type { AuditEvent, PitchPackSession } from "../api/types";
 import { AskCard } from "./AskCard";
 import { getAuditLog, getDeckUrl, submitFeedback } from "../api/client";
+import { formatTimestamp } from "../lib/format";
 import { ClipboardListIcon, DocumentIcon, DownloadIcon } from "./icons";
 
 export function ResultsView({
   sessionId,
   session,
-  apiKey,
 }: {
   sessionId: string;
   session: PitchPackSession;
-  apiKey?: string;
 }) {
   const [keptSources, setKeptSources] = useState<Set<string>>(new Set());
   const [deckUrl, setDeckUrl] = useState<string | null>(null);
@@ -23,6 +22,12 @@ export function ResultsView({
 
   const summary = useMemo(() => {
     if (!structured) return null;
+    // Prefer the backend's per-run coverage breakdown; fall back to a local
+    // count for sessions/fixtures from before that field existed.
+    if (structured.coverage) {
+      const c = structured.coverage;
+      return { quickWins: c.quick_win, lowEffort: c.low_effort, highEffort: c.high_effort, gaps: c.gap, dropped: structured.total_dropped };
+    }
     const quickWins = structured.asks.filter((a) => a.classification === "Quick Win").length;
     const lowEffort = structured.asks.filter((a) => a.classification === "Low Effort").length;
     const highEffort = structured.asks.filter((a) => a.classification === "High Effort").length;
@@ -40,12 +45,12 @@ export function ResultsView({
   }
 
   async function handleDownloadDeck() {
-    const { url } = await getDeckUrl(sessionId, apiKey);
+    const { url } = await getDeckUrl(sessionId);
     setDeckUrl(url);
   }
 
   async function handleLoadAudit() {
-    const { events } = await getAuditLog(sessionId, apiKey);
+    const { events } = await getAuditLog(sessionId);
     setAuditEvents(events);
   }
 
@@ -54,7 +59,7 @@ export function ResultsView({
       const [source, client] = key.split("::");
       return { source, client: client || null, kept: true };
     });
-    await submitFeedback(sessionId, { claims, result: outcome }, apiKey);
+    await submitFeedback(sessionId, { claims, result: outcome });
     setFeedbackSent(true);
   }
 
@@ -139,7 +144,7 @@ export function ResultsView({
           <ul className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
             {auditEvents.map((ev, i) => (
               <li key={i} className="font-mono">
-                <span className="text-slate-400">{ev.timestamp as string}</span> — {ev.event} ({ev.role})
+                <span className="text-slate-400">{formatTimestamp(ev.timestamp)}</span> — {ev.event} ({ev.role})
               </li>
             ))}
           </ul>
