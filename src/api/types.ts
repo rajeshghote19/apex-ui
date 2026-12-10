@@ -3,8 +3,6 @@
 // agent/app/apex/gate.py — this file is the contract, kept in sync by hand
 // until the backend exposes an OpenAPI schema.
 
-export type Role = "bid_manager" | "standard_associate" | "executive_cleared";
-
 export type Classification =
   | "Quick Win"
   | "Low Effort"
@@ -13,6 +11,7 @@ export type Classification =
 
 export interface VerifiedClaim {
   source: string;
+  source_url?: string; // presigned HTTPS URL for `source`'s s3:// object — prefer this for links
   client: string | null;
   statement: string;
   score: number | null; // 0-100 KB relevance score
@@ -20,8 +19,17 @@ export interface VerifiedClaim {
 
 export interface DroppedClaim {
   source: string;
+  source_url?: string;
   client: string | null;
   statement: string;
+}
+
+export interface WebIntelMatch {
+  title?: string;
+  snippet?: string;
+  source?: string;
+  url?: string;
+  [key: string]: unknown;
 }
 
 export interface VerifiedAsk {
@@ -29,12 +37,22 @@ export interface VerifiedAsk {
   verified_claims: VerifiedClaim[];
   dropped_uncited_claims: DroppedClaim[];
   classification: Classification;
+  web_intel_matches?: WebIntelMatch[]; // external reference-only results, never cited evidence
+}
+
+export interface CapabilityCoverage {
+  quick_win: number;
+  low_effort: number;
+  high_effort: number;
+  gap: number;
+  total: number;
 }
 
 export interface PitchPackResult {
   asks: VerifiedAsk[];
   total_gaps: number;
   total_dropped: number;
+  coverage?: CapabilityCoverage;
   deck_path?: string;
   deck_s3_key?: string | null;
 }
@@ -55,10 +73,21 @@ export interface PitchPackSession {
   error?: string;
 }
 
-// role is resolved server-side from the X-Apex-Api-Key header, not sent in
-// the request body — see client.ts's submitPitchPack.
+// No role is sent in the request body — single bid-manager role, resolved
+// server-side by default when no X-Apex-Api-Key header is sent at all.
 export interface SubmitPitchPackRequest {
   rfp_text: string;
+}
+
+export interface SessionSummary {
+  session_id: string;
+  started_at: number; // epoch seconds
+  last_event: number; // epoch seconds
+  event_count: number;
+}
+
+export interface SessionListResponse {
+  sessions: SessionSummary[];
 }
 
 export interface SubmitPitchPackResponse {
@@ -73,7 +102,7 @@ export interface AuditEvent {
   event: string;
   session_id: string;
   role: string;
-  timestamp: string;
+  timestamp: number | string; // epoch seconds from the real backend; ISO string in mock fixtures
   [key: string]: unknown;
 }
 

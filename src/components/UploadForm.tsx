@@ -1,67 +1,34 @@
 import { useState } from "react";
-import type { Role } from "../api/types";
-import { ShieldCheckIcon, UploadIcon } from "./icons";
+import { UploadIcon } from "./icons";
 
-const ROLES: { value: Role; label: string }[] = [
-  { value: "bid_manager", label: "Bid Manager (standard access)" },
-  { value: "standard_associate", label: "Standard Associate" },
-  { value: "executive_cleared", label: "Executive (cleared — can see restricted clients)" },
-];
+const ACCEPTED_EXTENSIONS = ".pdf,.docx,.doc,.pptx,.ppt,.html,.htm,.txt,.md";
 
 export function UploadForm({
   onSubmit,
   submitting,
 }: {
-  onSubmit: (rfpText: string, role: Role) => void;
+  onSubmit: (input: { rfpText: string } | { file: File }) => void;
   submitting: boolean;
 }) {
   const [rfpText, setRfpText] = useState("");
-  const [role, setRole] = useState<Role>("bid_manager");
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  async function handleFile(file: File) {
-    setFileName(file.name);
-    if (file.name.endsWith(".txt") || file.name.endsWith(".md")) {
-      setRfpText(await file.text());
-    } else {
-      // .docx text extraction happens server-side today (python-docx in
-      // apex-backend). For a pasted-text-only frontend demo, prompt the
-      // user to paste instead of parsing .docx in the browser.
-      setRfpText("");
-    }
+  function handleFile(f: File) {
+    setFile(f);
   }
+
+  const canSubmit = !submitting && (rfpText.trim() || file);
 
   return (
     <form
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (rfpText.trim()) onSubmit(rfpText, role);
+        if (file) onSubmit({ file });
+        else if (rfpText.trim()) onSubmit({ rfpText });
       }}
     >
-      <div className="grid gap-5 sm:grid-cols-[1fr_auto]">
-        <div>
-          <label className="block text-sm font-semibold text-slate-700">Requesting role</label>
-          <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-            value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
-          >
-            {ROLES.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-500">
-            <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
-            Resolved against RBAC tiers before retrieval — restricted-client case studies never
-            surface for a role that isn't cleared for them.
-          </p>
-        </div>
-      </div>
-
       <div>
         <label className="block text-sm font-semibold text-slate-700">RFP document</label>
         <label
@@ -73,8 +40,8 @@ export function UploadForm({
           onDrop={(e) => {
             e.preventDefault();
             setDragOver(false);
-            const file = e.dataTransfer.files?.[0];
-            if (file) handleFile(file);
+            const f = e.dataTransfer.files?.[0];
+            if (f) handleFile(f);
           }}
           className={`mt-1.5 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors ${
             dragOver ? "border-indigo-400 bg-indigo-50" : "border-slate-300 bg-slate-50 hover:bg-slate-100"
@@ -82,29 +49,45 @@ export function UploadForm({
         >
           <UploadIcon className="h-6 w-6 text-slate-400" />
           <span className="text-sm font-medium text-slate-600">
-            {fileName ? fileName : "Drop a .txt/.md file here, or click to browse"}
+            {file ? file.name : "Drop a document here, or click to browse"}
           </span>
-          <span className="text-xs text-slate-400">.docx parsing happens server-side — paste text below for this demo</span>
+          <span className="text-xs text-slate-400">
+            PDF, Word, PowerPoint, or HTML — or just paste text below instead
+          </span>
           <input
             type="file"
-            accept=".docx,.txt,.md"
+            accept={ACCEPTED_EXTENSIONS}
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
+          {file && (
+            <button
+              type="button"
+              className="mt-1 text-xs font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-800"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setFile(null);
+              }}
+            >
+              Remove file, use pasted text instead
+            </button>
+          )}
         </label>
 
         <textarea
-          className="mt-3 block w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm font-mono leading-relaxed shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+          className="mt-3 block w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm font-mono leading-relaxed shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-400"
           rows={9}
           placeholder="…or paste the RFP text directly here"
           value={rfpText}
+          disabled={!!file}
           onChange={(e) => setRfpText(e.target.value)}
         />
       </div>
 
       <button
         type="submit"
-        disabled={submitting || !rfpText.trim()}
+        disabled={!canSubmit}
         className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
         {submitting ? (

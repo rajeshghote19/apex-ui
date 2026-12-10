@@ -11,12 +11,11 @@ Backend lives in the sibling repo [`apex-backend`](../apex-backend); contract: s
 ## Status
 
 Runs standalone against mock fixtures by default, or against the real `api.py` backend. Swap to
-the real API by copying `.env.example` to `.env.local`, setting `VITE_USE_MOCKS=false`, and
-setting `VITE_API_KEY_STANDARD_ASSOCIATE`/`VITE_API_KEY_EXECUTIVE_CLEARED` to match whatever
-`APEX_API_KEYS` the backend's `uvicorn api:app` process was started with (see
-`apex-backend/agent/app/apex/auth.py`). `VITE_API_BASE_URL` is optional — it defaults to this
-page's own origin + `/app/8080`, matching the workshop's `$WORKSHOP_URL/app/<port>/` proxy
-convention, so no env var is needed when both are served through that proxy.
+the real API by copying `.env.example` to `.env.local` and setting `VITE_USE_MOCKS=false`.
+`VITE_API_BASE_URL` is optional — it defaults to this page's own origin + `/app/8080`, matching
+the workshop's `$WORKSHOP_URL/app/<port>/` proxy convention, so no env var is needed when both
+are served through that proxy. This is a single-bid-manager tool — no role selector; every call
+uses `auth.py`'s no-key-provided default role unless `VITE_API_KEY` is explicitly set.
 
 ## Run it
 
@@ -50,11 +49,13 @@ src/
 ├── mocks/fixtures.ts  realistic mock pitch-pack response (shaped like the Request-for-Proposal-1
 │                      test run described in apex-backend/docs/plan.md Phase 7)
 ├── components/
-│   ├── UploadForm.tsx         RFP paste/file input + role selector (RBAC tiers)
-│   ├── AskCard.tsx            one extracted ask: classification badge, cited claims, dropped claims
+│   ├── UploadForm.tsx         RFP document upload (pdf/docx/pptx/html/...) or pasted text — either works
+│   ├── AskCard.tsx            one extracted ask: classification badge, sorted cited claims (top 5 + show-all),
+│   │                          dropped claims, inline external web-search matches for gap/dropped asks
 │   ├── ClassificationBadge.tsx
-│   └── ResultsView.tsx        summary tiles, ask cards, deck link, audit log, feedback form
-└── App.tsx            submit → poll → render
+│   ├── ResultsView.tsx        summary tiles, ask cards, deck link, audit log, feedback form
+│   └── AuditLogView.tsx       cross-session audit log list (GET /pitch-packs), expandable per session
+└── App.tsx            three tabs (Starter Pack / Review / Audit Log): submit → poll → render
 ```
 
 ## Backend contract (previously a gap — now fixed on both sides)
@@ -69,19 +70,18 @@ the stream finishes. `result.structured` can still be absent if a run errors bef
 `submit_pitch_pack` — `ResultsView` falls back to rendering `result.summary` as plain text in
 that case, same as before.
 
-Auth: every real-backend call now sends `X-Apex-Api-Key` (resolved from the role selector via
-`apiKeyForRole()` in `client.ts`), matching `auth.py`'s header-based role resolution added to the
-backend. The same key used to create a session must be reused for every later call on it
-(deck/logs/feedback) — `App.tsx` resolves it once per submission and threads it through
-`ResultsView` rather than re-reading the role selector, which may have since changed.
+Auth: a fixed, optional `VITE_API_KEY` (or no key at all, the common case) is sent as
+`X-Apex-Api-Key` on every real-backend call — there's no per-request role selection; `auth.py`'s
+no-key-provided default already resolves to the single bid-manager role this UI is built for.
 
 ## Design notes
 
 - **Mock-first**: ships with fixture data on by default (`VITE_USE_MOCKS` defaults to true), so
   this repo is a working demo with zero backend dependency — useful for the hackathon demo/pitch
   deck screenshots even if the live integration isn't finished in time.
-- **RBAC role selector** exposes the three real role strings from `apex-backend/agent/app/apex/rbac.py`
-  (`bid_manager`, `standard_associate`, `executive_cleared`) rather than inventing role names.
+- **Single bid-manager role, no selector** — the real `rbac.py` role strings (`standard_associate`,
+  `executive_cleared`) were only ever useful for a multi-role UI; this tool is scoped to one
+  bid-manager user, so role selection was removed entirely rather than left as dead UI.
 - **Never-invent guarantee surfaced in the UI, not just the backend**: GAP asks render a distinct
   red state explaining why (no evidence, route to future-scope), and dropped-uncited claims are
   shown struck-through with an explicit reason, instead of being silently hidden — keeping the
@@ -97,8 +97,6 @@ backend. The same key used to create a session must be reused for every later ca
 
 ## Not yet built
 
-- `.docx` upload currently requires pasting text (or a `.txt`/`.md` file) — `.docx` text
-  extraction happens server-side today; wiring a real file upload needs `POST /pitch-packs` to
-  accept multipart instead of `{rfp_text}` JSON, or client-side `.docx` parsing.
-- Capability-coverage-by-sector/geography view (PRD section "Additional Requirements") — no
-  corresponding backend endpoint yet to build against.
+- Capability-coverage-by-sector/geography view (PRD section "Additional Requirements") — the
+  Review tab shows a per-run Quick Win/Low Effort/High Effort/Gap breakdown only, not a
+  global, library-wide capability matrix.

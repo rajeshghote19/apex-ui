@@ -1,14 +1,17 @@
 import { useState } from "react";
-import type { PitchPackSession, Role } from "./api/types";
-import { apiBaseUrl, apiKeyForRole, getPitchPack, isMockMode, submitPitchPack } from "./api/client";
+import type { PitchPackSession } from "./api/types";
+import { apiBaseUrl, getPitchPack, isMockMode, submitPitchPack, uploadPitchPack } from "./api/client";
 import { UploadForm } from "./components/UploadForm";
 import { ResultsView } from "./components/ResultsView";
+import { AuditLogView } from "./components/AuditLogView";
 import { ShieldCheckIcon, SparklesIcon } from "./components/icons";
 
+type View = "invoke" | "review" | "audit";
+
 export default function App() {
+  const [view, setView] = useState<View>("invoke");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [session, setSession] = useState<PitchPackSession | null>(null);
-  const [apiKey, setApiKey] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -16,35 +19,36 @@ export default function App() {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  async function handleSubmit(rfpText: string, role: Role) {
+  async function handleSubmit(input: { rfpText: string } | { file: File }) {
     setSubmitting(true);
     setErrorMsg(null);
     setSession(null);
-    // Resolved once per submission and kept alongside the session for every
-    // later call (deck/logs/feedback) — api.py's ownership check requires
-    // the exact key that created the session, which a since-changed role
-    // selector would no longer give us.
-    const key = apiKeyForRole(role);
     try {
-      const { session_id } = await submitPitchPack(rfpText, role);
+      const { session_id } = "file" in input ? await uploadPitchPack(input.file) : await submitPitchPack(input.rfpText);
       setSessionId(session_id);
-      setApiKey(key);
-      // POST /pitch-packs returns immediately — the agent run happens in a
-      // background task on the backend. Poll until it's no longer pending
-      // (mocks resolve to "done" on the first check, so this is a no-op
-      // extra round trip in mock mode, not a behavior change there).
-      let result = await getPitchPack(session_id, key);
+      // POST /pitch-packs(/upload) returns immediately — the agent run happens
+      // in a background task on the backend. Poll until it's no longer
+      // pending (mocks resolve to "done" on the first check, so this is a
+      // no-op extra round trip in mock mode, not a behavior change there).
+      let result = await getPitchPack(session_id);
       while (result.status === "pending") {
         await sleep(3000);
-        result = await getPitchPack(session_id, key);
+        result = await getPitchPack(session_id);
       }
       setSession(result);
+      setView("review");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const navItems: { key: View; label: string }[] = [
+    { key: "invoke", label: "Starter Pack" },
+    { key: "review", label: "Review" },
+    { key: "audit", label: "Audit Log" },
+  ];
 
   return (
     <div className="min-h-screen">
@@ -59,10 +63,20 @@ export default function App() {
               <div className="text-[11px] leading-tight text-slate-400">Agentic Pitch &amp; Evidence eXtractor</div>
             </div>
           </div>
-          <div className="hidden items-center gap-6 text-sm font-medium text-slate-500 sm:flex">
-            <span className="text-slate-900">Starter Pack</span>
-            <span className="cursor-default text-slate-300">Capability Coverage</span>
-            <span className="cursor-default text-slate-300">Audit Log</span>
+          <div className="hidden items-center gap-6 text-sm font-medium sm:flex">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => setView(item.key)}
+                className={
+                  view === item.key
+                    ? "text-slate-900"
+                    : "text-slate-400 transition-colors hover:text-slate-600"
+                }
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
           <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -116,37 +130,46 @@ export default function App() {
           </div>
         )}
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-          <h2 className="text-base font-semibold text-slate-900">Submit an RFP</h2>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Paste the RFP text and select the requesting role — restricted material is excluded
-            before retrieval, not filtered after the fact.
-          </p>
-          <div className="mt-5">
-            <UploadForm onSubmit={handleSubmit} submitting={submitting} />
-          </div>
-        </div>
+        {view === "invoke" && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+            <h2 className="text-base font-semibold text-slate-900">Submit an RFP</h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Upload a document, or paste the RFP text directly — either works.
+            </p>
+            <div className="mt-5">
+              <UploadForm onSubmit={handleSubmit} submitting={submitting} />
+            </div>
 
-        {errorMsg && (
-          <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {errorMsg}
-          </p>
-        )}
+            {errorMsg && (
+              <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                {errorMsg}
+              </p>
+            )}
 
-        {submitting && (
-          <div className="mt-8 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-card">
-            <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
-            {isMockMode
-              ? "Running against fixture data…"
-              : "Dispatching specialist agents, verifying evidence, and rendering the deck — this can take a minute or two…"}
-          </div>
-        )}
-
-        {!submitting && sessionId && session && (
-          <div className="mt-8">
-            <ResultsView sessionId={sessionId} session={session} apiKey={apiKey} />
+            {submitting && (
+              <div className="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-card">
+                <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+                {isMockMode
+                  ? "Running against fixture data…"
+                  : "Dispatching specialist agents, verifying evidence, and rendering the deck — this can take a minute or two…"}
+              </div>
+            )}
           </div>
         )}
+
+        {view === "review" && (
+          <>
+            {!sessionId || !session ? (
+              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500 shadow-card">
+                No run yet — submit an RFP from the Starter Pack tab first.
+              </p>
+            ) : (
+              <ResultsView sessionId={sessionId} session={session} />
+            )}
+          </>
+        )}
+
+        {view === "audit" && <AuditLogView />}
       </main>
 
       <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-xs text-slate-400">

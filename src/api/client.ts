@@ -3,7 +3,7 @@ import type {
   DeckUrlResponse,
   FeedbackRequest,
   PitchPackSession,
-  Role,
+  SessionListResponse,
   SubmitPitchPackResponse,
 } from "./types";
 import {
@@ -11,6 +11,7 @@ import {
   MOCK_DECK_URL,
   MOCK_PITCH_PACK,
   MOCK_SESSION_ID,
+  MOCK_SESSIONS,
 } from "../mocks/fixtures";
 
 // VITE_USE_MOCKS=true runs the full UI with no backend at all — set it to
@@ -23,18 +24,11 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== "false";
 // VITE_API_BASE_URL for local dev against a bare `uvicorn` on another host.
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? `${window.location.origin}/app/8080`;
 
-// Maps the UI's role selector to the API key apex-backend's auth.py expects
-// for that role — must match whatever APEX_API_KEYS the uvicorn process was
-// started with. "bid_manager" has no key here: it's auth.py's own
-// no-key-provided default, so omitting the header reaches the same role.
-const API_KEYS: Partial<Record<Role, string>> = {
-  standard_associate: import.meta.env.VITE_API_KEY_STANDARD_ASSOCIATE,
-  executive_cleared: import.meta.env.VITE_API_KEY_EXECUTIVE_CLEARED,
-};
-
-export function apiKeyForRole(role: Role): string | undefined {
-  return API_KEYS[role];
-}
+// Single bid-manager role, no UI role selector — this is auth.py's own
+// no-key-provided default, so simply omitting the X-Apex-Api-Key header
+// reaches that role. Kept as a constant (rather than threaded through
+// component state) only in case a future deployment still wants a fixed key.
+const API_KEY: string | undefined = import.meta.env.VITE_API_KEY;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -61,18 +55,40 @@ async function request<T>(path: string, init: RequestInit & { apiKey?: string } 
   return res.json();
 }
 
-export async function submitPitchPack(rfpText: string, role: Role): Promise<SubmitPitchPackResponse> {
+export async function submitPitchPack(rfpText: string): Promise<SubmitPitchPackResponse> {
   if (USE_MOCKS) {
     await sleep(600);
     return { session_id: MOCK_SESSION_ID };
   }
-  // role is never sent in the body — api.py resolves it server-side from
-  // the API key header (see auth.py); the body only carries rfp_text.
   return request<SubmitPitchPackResponse>("/pitch-packs", {
     method: "POST",
     body: JSON.stringify({ rfp_text: rfpText }),
-    apiKey: apiKeyForRole(role),
+    apiKey: API_KEY,
   });
+}
+
+export async function uploadPitchPack(file: File): Promise<SubmitPitchPackResponse> {
+  if (USE_MOCKS) {
+    await sleep(600);
+    return { session_id: MOCK_SESSION_ID };
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  // No explicit Content-Type: the browser sets the multipart boundary
+  // itself — setting it manually here would break the upload.
+  const headers: Record<string, string> = {};
+  if (API_KEY) headers["X-Apex-Api-Key"] = API_KEY;
+  const res = await fetch(`${API_BASE}/pitch-packs/upload`, {
+    method: "POST",
+    body: formData,
+    cache: "no-store",
+    headers,
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`${res.status} ${res.statusText}: ${body}`);
+  }
+  return res.json();
 }
 
 export async function getPitchPack(sessionId: string, apiKey?: string): Promise<PitchPackSession> {
@@ -89,6 +105,14 @@ export async function getPitchPack(sessionId: string, apiKey?: string): Promise<
   // Must be called with the same apiKey that created the session — api.py's
   // ownership check 404s a session_id fetched with a different/missing key.
   return request<PitchPackSession>(`/pitch-packs/${sessionId}`, { apiKey });
+}
+
+export async function getSessions(): Promise<SessionListResponse> {
+  if (USE_MOCKS) {
+    await sleep(200);
+    return { sessions: MOCK_SESSIONS };
+  }
+  return request<SessionListResponse>("/pitch-packs");
 }
 
 export async function getDeckUrl(sessionId: string, apiKey?: string): Promise<DeckUrlResponse> {
@@ -125,3 +149,4 @@ export async function submitFeedback(
 
 export const isMockMode = USE_MOCKS;
 export const apiBaseUrl = API_BASE;
+export const defaultApiKey = API_KEY;
