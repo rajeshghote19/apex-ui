@@ -34,6 +34,15 @@ export function ResultsView({
     return { quickWins, lowEffort, highEffort, gaps: structured.total_gaps, dropped: structured.total_dropped };
   }, [structured]);
 
+  // Deterministic, UI-only summary of the already-extracted asks — not a
+  // new LLM synthesis step, just the ask titles already present in `asks`.
+  const overallRelevance = useMemo(() => {
+    if (!structured) return null;
+    const scores = structured.asks.flatMap((a) => a.verified_claims.map((c) => c.score)).filter((s): s is number => s != null);
+    if (scores.length === 0) return null;
+    return Math.round(scores.reduce((sum, s) => sum + s, 0) / scores.length);
+  }, [structured]);
+
   function toggleKeep(source: string, client: string | null, kept: boolean) {
     const key = `${source}::${client ?? ""}`;
     setKeptSources((prev) => {
@@ -77,6 +86,25 @@ export function ResultsView({
 
   return (
     <div className="space-y-6">
+      {structured && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
+            <SectionHeader icon={<ClipboardListIcon className="h-4 w-4" />} title="Asks extracted from this RFP" />
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {structured.asks.map((ask, i) => (
+                <li key={i}>{ask.ask}</li>
+              ))}
+            </ul>
+          </div>
+          {overallRelevance != null && (
+            <div className="flex min-w-[9rem] flex-col items-center justify-center rounded-xl bg-indigo-50 p-5 text-center shadow-card ring-1 ring-inset ring-indigo-100">
+              <div className="text-3xl font-extrabold text-indigo-700">{overallRelevance}%</div>
+              <div className="mt-1 text-xs font-medium text-indigo-600">Overall relevance</div>
+            </div>
+          )}
+        </div>
+      )}
+
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <StatTile label="Quick Win" value={summary.quickWins} tone="emerald" />
