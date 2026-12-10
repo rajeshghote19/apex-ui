@@ -4,6 +4,7 @@ import { apiBaseUrl, getPitchPack, isMockMode, submitPitchPack, uploadPitchPack 
 import { UploadForm } from "./components/UploadForm";
 import { ResultsView } from "./components/ResultsView";
 import { AuditLogView } from "./components/AuditLogView";
+import { ProgressIndicator } from "./components/ProgressIndicator";
 import { ShieldCheckIcon, SparklesIcon } from "./components/icons";
 
 type View = "invoke" | "review" | "audit";
@@ -14,6 +15,7 @@ export default function App() {
   const [session, setSession] = useState<PitchPackSession | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [stage, setStage] = useState<{ stage?: string; detail?: string } | null>(null);
 
   function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -23,6 +25,7 @@ export default function App() {
     setSubmitting(true);
     setErrorMsg(null);
     setSession(null);
+    setStage(null);
     try {
       const { session_id } = "file" in input ? await uploadPitchPack(input.file) : await submitPitchPack(input.rfpText);
       setSessionId(session_id);
@@ -32,6 +35,7 @@ export default function App() {
       // no-op extra round trip in mock mode, not a behavior change there).
       let result = await getPitchPack(session_id);
       while (result.status === "pending") {
+        setStage({ stage: result.stage, detail: result.stage_detail });
         await sleep(3000);
         result = await getPitchPack(session_id);
       }
@@ -147,11 +151,15 @@ export default function App() {
             )}
 
             {submitting && (
-              <div className="mt-6 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-card">
-                <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
-                {isMockMode
-                  ? "Running against fixture data…"
-                  : "Dispatching specialist agents, verifying evidence, and rendering the deck — this can take a minute or two…"}
+              <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-card">
+                {isMockMode ? (
+                  <div className="flex items-center gap-3 text-sm text-slate-600">
+                    <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+                    Running against fixture data…
+                  </div>
+                ) : (
+                  <ProgressIndicator stage={stage?.stage} stageDetail={stage?.detail} />
+                )}
               </div>
             )}
           </div>
