@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { AuditEvent, PitchPackSession } from "../api/types";
 import { AskCard } from "./AskCard";
+import { DeckPreview } from "./DeckPreview";
 import { getAuditLog, getDeckUrl, submitFeedback } from "../api/client";
 import { formatTimestamp } from "../lib/format";
 import { ClipboardListIcon, DocumentIcon, DownloadIcon } from "./icons";
@@ -8,9 +9,11 @@ import { ClipboardListIcon, DocumentIcon, DownloadIcon } from "./icons";
 export function ResultsView({
   sessionId,
   session,
+  onSessionUpdate,
 }: {
   sessionId: string;
   session: PitchPackSession;
+  onSessionUpdate?: (session: PitchPackSession) => void;
 }) {
   const [keptSources, setKeptSources] = useState<Set<string>>(new Set());
   const [deckUrl, setDeckUrl] = useState<string | null>(null);
@@ -136,6 +139,15 @@ export function ResultsView({
             ))}
           </div>
         </div>
+      )}
+
+      {structured?.deck_narrative && (
+        <DeckPreview
+          sessionId={sessionId}
+          narrative={structured.deck_narrative}
+          versionCount={structured.deck_history?.length ?? 1}
+          onRevised={(updated) => onSessionUpdate?.(updated)}
+        />
       )}
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">

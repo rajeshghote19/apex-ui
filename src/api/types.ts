@@ -49,6 +49,39 @@ export interface CapabilityCoverage {
   total: number;
 }
 
+export interface DeckProofPointEvidence {
+  source: string;
+  client: string | null;
+  statement: string;
+  [key: string]: unknown;
+}
+
+export interface DeckProofPoint {
+  ask: string;
+  classification: string;
+  evidence: DeckProofPointEvidence[];
+}
+
+// Structured slide content behind the rendered .pptx — lets the UI preview
+// the deck in-app rather than only offering a download link. Mirrors the
+// args generate_pptx_deck (main.py) was called with for this version.
+export interface DeckNarrative {
+  problem_statement: string;
+  capabilities: string[];
+  stakeholders: string[];
+  approach: string;
+  usp: string;
+  enablement: string;
+  proof_points: DeckProofPoint[];
+}
+
+export interface DeckHistoryEntry {
+  deck_path: string;
+  deck_s3_key: string | null;
+  generated_at: number; // epoch seconds
+  narrative: DeckNarrative;
+}
+
 export interface PitchPackResult {
   asks: VerifiedAsk[];
   total_gaps: number;
@@ -56,6 +89,12 @@ export interface PitchPackResult {
   coverage?: CapabilityCoverage;
   deck_path?: string;
   deck_s3_key?: string | null;
+  // Present once generate_pptx_deck has run at least once this session.
+  // deck_narrative is always the latest version; deck_history carries every
+  // version generated so far (including ones produced by a later "revise the
+  // deck" chat prompt), oldest first.
+  deck_narrative?: DeckNarrative;
+  deck_history?: DeckHistoryEntry[];
 }
 
 export type SessionStatus = "pending" | "done" | "error";

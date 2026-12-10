@@ -125,6 +125,40 @@ export const MOCK_PITCH_PACK: PitchPackResult = {
   ],
 };
 
+export const MOCK_DECK_NARRATIVE = {
+  problem_statement:
+    "The Client needs a simpler, faster CRM delivery model with fewer hand-offs and stronger Salesforce capability.",
+  capabilities: [
+    "Integrated email creative & production with a reusable design system",
+    "Salesforce Data 360 / Marketing Cloud campaign build & automation",
+    "Third-party personalisation & decisioning integration",
+  ],
+  stakeholders: ["Bid Manager", "Client CRM Lead", "Salesforce Platform Team"],
+  approach:
+    "Consolidate brief-to-deployment into one accountable team, backed by a modular email design system and automated journeys.",
+  usp: "Proven omnichannel CRM delivery at scale, with sourced evidence for every claim.",
+  enablement: "Dedicated account pod plus a phased Salesforce capability uplift roadmap.",
+  proof_points: [
+    {
+      ask: "Omnichannel CRM platform covering email, SMS, and push with unified customer profiles",
+      classification: "Quick Win",
+      evidence: [
+        {
+          source: "s3://rfp-db-nxt/CaseStudy/Credential-23.docx",
+          client: "a Leading IT Solutions and Services Provider",
+          statement:
+            "Delivered a unified customer data platform integrating email, SMS, and push channels with a single customer profile store.",
+        },
+      ],
+    },
+  ],
+};
+
+MOCK_PITCH_PACK.deck_narrative = MOCK_DECK_NARRATIVE;
+MOCK_PITCH_PACK.deck_history = [
+  { deck_path: "pitch-pack-mock.pptx", deck_s3_key: "decks/mock-session-1/pitch-pack-mock.pptx", generated_at: 1796930980.1, narrative: MOCK_DECK_NARRATIVE },
+];
+
 export const MOCK_EXPERTS = [
   {
     name: "Resume-07",

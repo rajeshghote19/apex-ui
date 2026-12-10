@@ -107,6 +107,23 @@ export async function getPitchPack(sessionId: string, apiKey?: string): Promise<
   return request<PitchPackSession>(`/pitch-packs/${sessionId}`, { apiKey });
 }
 
+// Continues an existing session with a free-form chat message — used by both
+// the chat tab's follow-up Q&A and "revise the deck" prompts after a pack was
+// already generated. Same pending/poll contract as submitPitchPack/
+// uploadPitchPack: call getPitchPack(sessionId) afterward until status is no
+// longer "pending".
+export async function sendMessage(sessionId: string, text: string): Promise<SubmitPitchPackResponse> {
+  if (USE_MOCKS) {
+    await sleep(400);
+    return { session_id: sessionId };
+  }
+  return request<SubmitPitchPackResponse>(`/pitch-packs/${sessionId}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ text }),
+    apiKey: API_KEY,
+  });
+}
+
 export async function getSessions(): Promise<SessionListResponse> {
   if (USE_MOCKS) {
     await sleep(200);

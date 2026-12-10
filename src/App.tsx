@@ -5,7 +5,8 @@ import { UploadForm } from "./components/UploadForm";
 import { ResultsView } from "./components/ResultsView";
 import { AuditLogView } from "./components/AuditLogView";
 import { ProgressIndicator } from "./components/ProgressIndicator";
-import { ShieldCheckIcon, SparklesIcon } from "./components/icons";
+import { ChatPanel } from "./components/ChatPanel";
+import { ChatBubbleIcon, ShieldCheckIcon, SparklesIcon } from "./components/icons";
 
 type View = "invoke" | "review" | "audit";
 
@@ -16,6 +17,10 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [stage, setStage] = useState<{ stage?: string; detail?: string } | null>(null);
+  // Split-screen toggle: document workflow stays on the left at all times;
+  // toggling this adds the chat panel as a fixed-width right pane rather than
+  // replacing the document view with a separate "chat page".
+  const [chatOpen, setChatOpen] = useState(false);
 
   function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,13 +87,29 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Dentsu Bid Desk
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setChatOpen((v) => !v)}
+              className={
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors " +
+                (chatOpen
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "border border-slate-300 text-slate-600 hover:bg-slate-50")
+              }
+            >
+              <ChatBubbleIcon className="h-3.5 w-3.5" />
+              Chat
+            </button>
+            <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Dentsu Bid Desk
+            </div>
           </div>
         </div>
       </nav>
 
+      <div className="flex">
+      <div className={chatOpen ? "min-w-0 flex-1" : "w-full"}>
       <header className="border-b border-slate-200/70 bg-gradient-to-r from-indigo-950 via-indigo-900 to-violet-900">
         <div className="mx-auto max-w-6xl px-6 py-10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-300">
@@ -172,7 +193,7 @@ export default function App() {
                 No run yet — submit an RFP from the Starter Pack tab first.
               </p>
             ) : (
-              <ResultsView sessionId={sessionId} session={session} />
+              <ResultsView sessionId={sessionId} session={session} onSessionUpdate={setSession} />
             )}
           </>
         )}
@@ -184,6 +205,14 @@ export default function App() {
         APEX internal prototype · evidence-grounded, never-invent guarantee enforced by a
         deterministic verification gate, not prompting alone.
       </footer>
+      </div>
+
+      {chatOpen && (
+        <div className="sticky top-[57px] h-[calc(100vh-57px)] w-[380px] flex-shrink-0 border-l border-slate-200 bg-white shadow-xl">
+          <ChatPanel />
+        </div>
+      )}
+      </div>
     </div>
   );
 }

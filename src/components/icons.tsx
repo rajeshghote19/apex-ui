@@ -73,3 +73,28 @@ export function LinkIcon({ className = "h-3.5 w-3.5" }: IconProps) {
     </svg>
   );
 }
+
+export function ChatBubbleIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5h16v10.5H9.5L5.5 19.5v-3.5H4V5.5Z" />
+    </svg>
+  );
+}
+
+export function SendIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12 20 4.5 13 19l-2-6-6.5-1Z" />
+    </svg>
+  );
+}
+
+export function PresentationIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className}>
+      <rect x="3.5" y="4" width="17" height="11" rx="1.5" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v5M8.5 20h7" />
+    </svg>
+  );
+}
