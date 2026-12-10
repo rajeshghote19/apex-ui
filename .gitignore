@@ -1,0 +1,14 @@
+# Node / frontend
+node_modules/
+.next/
+dist/
+build/
+
+# Env / secrets
+.env
+.env.*
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+*.swp
