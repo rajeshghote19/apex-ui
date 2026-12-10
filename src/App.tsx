@@ -1,0 +1,149 @@
+import { useState } from "react";
+import type { PitchPackSession, Role } from "./api/types";
+import { apiBaseUrl, apiKeyForRole, getPitchPack, isMockMode, submitPitchPack } from "./api/client";
+import { UploadForm } from "./components/UploadForm";
+import { ResultsView } from "./components/ResultsView";
+import { ShieldCheckIcon, SparklesIcon } from "./components/icons";
+
+export default function App() {
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [session, setSession] = useState<PitchPackSession | null>(null);
+  const [apiKey, setApiKey] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleSubmit(rfpText: string, role: Role) {
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSession(null);
+    // Resolved once per submission and kept alongside the session for every
+    // later call (deck/logs/feedback) — api.py's ownership check requires
+    // the exact key that created the session, which a since-changed role
+    // selector would no longer give us.
+    const key = apiKeyForRole(role);
+    try {
+      const { session_id } = await submitPitchPack(rfpText, role);
+      setSessionId(session_id);
+      setApiKey(key);
+      // POST /pitch-packs is synchronous in the current MVP (api.py runs
+      // the agent in-request and returns once done) — one fetch is enough.
+      // Kept as a separate GET so this still works once that becomes async.
+      const result = await getPitchPack(session_id, key);
+      setSession(result);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen">
+      <nav className="sticky top-0 z-10 border-b border-slate-200/80 bg-white/90 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-indigo-800 text-sm font-bold text-white shadow-sm">
+              AX
+            </div>
+            <div>
+              <div className="text-sm font-bold leading-tight text-slate-900">APEX</div>
+              <div className="text-[11px] leading-tight text-slate-400">Agentic Pitch &amp; Evidence eXtractor</div>
+            </div>
+          </div>
+          <div className="hidden items-center gap-6 text-sm font-medium text-slate-500 sm:flex">
+            <span className="text-slate-900">Starter Pack</span>
+            <span className="cursor-default text-slate-300">Capability Coverage</span>
+            <span className="cursor-default text-slate-300">Audit Log</span>
+          </div>
+          <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Dentsu Bid Desk
+          </div>
+        </div>
+      </nav>
+
+      <header className="border-b border-slate-200/70 bg-gradient-to-r from-indigo-950 via-indigo-900 to-violet-900">
+        <div className="mx-auto max-w-6xl px-6 py-10">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-300">
+            <SparklesIcon className="h-4 w-4" />
+            RFP to pitch starter pack, sourced end to end
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            Turn an unseen RFP into an evidence-backed starter pack
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-indigo-200">
+            Every claim about past work or expertise links to an approved source. Where the
+            library has no evidence, the pack states the gap instead of inventing one.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-4 text-xs text-indigo-200/90">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheckIcon className="h-4 w-4 text-emerald-400" /> RBAC-filtered before retrieval
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheckIcon className="h-4 w-4 text-emerald-400" /> Deterministic citation gate
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheckIcon className="h-4 w-4 text-emerald-400" /> Gaps stated, never fabricated
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-8">
+        {isMockMode ? (
+          <div className="mb-5 flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-medium text-indigo-700">
+            <span className="flex h-1.5 w-1.5 rounded-full bg-indigo-500" />
+            Mock mode — rendering fixture data, no backend call is made. Set{" "}
+            <code className="rounded bg-white/70 px-1 py-0.5 font-mono">VITE_USE_MOCKS=false</code>{" "}
+            in <code className="rounded bg-white/70 px-1 py-0.5 font-mono">.env.local</code> to hit
+            apex-backend's real API.
+          </div>
+        ) : (
+          <div className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-700">
+            <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Connected — calls hit the real agent at <code className="rounded bg-white/70 px-1 py-0.5 font-mono">{apiBaseUrl}</code>.
+            A real run dispatches 4 specialist agents, Guardrails checks, and deck rendering —
+            expect this to take well over a minute, not the instant mock response.
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+          <h2 className="text-base font-semibold text-slate-900">Submit an RFP</h2>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Paste the RFP text and select the requesting role — restricted material is excluded
+            before retrieval, not filtered after the fact.
+          </p>
+          <div className="mt-5">
+            <UploadForm onSubmit={handleSubmit} submitting={submitting} />
+          </div>
+        </div>
+
+        {errorMsg && (
+          <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {errorMsg}
+          </p>
+        )}
+
+        {submitting && (
+          <div className="mt-8 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-card">
+            <span className="h-4 w-4 flex-shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+            {isMockMode
+              ? "Running against fixture data…"
+              : "Dispatching specialist agents, verifying evidence, and rendering the deck — this can take a minute or two…"}
+          </div>
+        )}
+
+        {!submitting && sessionId && session && (
+          <div className="mt-8">
+            <ResultsView sessionId={sessionId} session={session} apiKey={apiKey} />
+          </div>
+        )}
+      </main>
+
+      <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-xs text-slate-400">
+        APEX internal prototype · evidence-grounded, never-invent guarantee enforced by a
+        deterministic verification gate, not prompting alone.
+      </footer>
+    </div>
+  );
+}

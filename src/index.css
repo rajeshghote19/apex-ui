@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: #f1f3f9;
+  background-image: radial-gradient(circle at top, #eef0fb 0%, #f1f3f9 55%);
+  min-height: 100vh;
+}
