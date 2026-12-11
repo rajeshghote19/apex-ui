@@ -16,7 +16,10 @@ export function ResultsView({
   onSessionUpdate?: (session: PitchPackSession) => void;
 }) {
   const [keptSources, setKeptSources] = useState<Set<string>>(new Set());
-  const [deckUrl, setDeckUrl] = useState<string | null>(null);
+  const [deckUrls, setDeckUrls] = useState<{ pptx: string | null; pdf: string | null }>({
+    pptx: null,
+    pdf: null,
+  });
   const [auditEvents, setAuditEvents] = useState<AuditEvent[] | null>(null);
   const [outcome, setOutcome] = useState<"won" | "lost" | null>(null);
   const [feedbackSent, setFeedbackSent] = useState(false);
@@ -35,6 +38,21 @@ export function ResultsView({
     const lowEffort = structured.asks.filter((a) => a.classification === "Low Effort").length;
     const highEffort = structured.asks.filter((a) => a.classification === "High Effort").length;
     return { quickWins, lowEffort, highEffort, gaps: structured.total_gaps, dropped: structured.total_dropped };
+  }, [structured]);
+
+  // Easiest-to-win asks first — Quick Win, then Low Effort, then High Effort,
+  // then GAP last (no verified evidence, least likely to win as-is). A
+  // classification outside this closed set (future backend addition) sorts
+  // after GAP rather than throwing.
+  const CLASSIFICATION_ORDER = ["Quick Win", "Low Effort", "High Effort"];
+  function classificationRank(classification: string): number {
+    const i = CLASSIFICATION_ORDER.indexOf(classification);
+    if (i !== -1) return i;
+    return classification.startsWith("GAP") ? CLASSIFICATION_ORDER.length : CLASSIFICATION_ORDER.length + 1;
+  }
+  const sortedAsks = useMemo(() => {
+    if (!structured) return [];
+    return [...structured.asks].sort((a, b) => classificationRank(a.classification) - classificationRank(b.classification));
   }, [structured]);
 
   // Deterministic, UI-only summary of the already-extracted asks — not a
@@ -56,9 +74,9 @@ export function ResultsView({
     });
   }
 
-  async function handleDownloadDeck() {
-    const { url } = await getDeckUrl(sessionId);
-    setDeckUrl(url);
+  async function handleDownloadDeck(format: "pptx" | "pdf") {
+    const { url } = await getDeckUrl(sessionId, format);
+    setDeckUrls((prev) => ({ ...prev, [format]: url }));
   }
 
   async function handleLoadAudit() {
@@ -94,7 +112,7 @@ export function ResultsView({
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
             <SectionHeader icon={<ClipboardListIcon className="h-4 w-4" />} title="Asks extracted from this RFP" />
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-              {structured.asks.map((ask, i) => (
+              {sortedAsks.map((ask, i) => (
                 <li key={i}>{ask.ask}</li>
               ))}
             </ul>
@@ -123,7 +141,7 @@ export function ResultsView({
           No structured ask/claim breakdown came back for this session — showing the raw agent
           summary instead. This is expected if the run errored before reaching
           <code className="mx-1 rounded bg-white/70 px-1 py-0.5 font-mono">submit_pitch_pack</code>
-          / <code className="mx-1 rounded bg-white/70 px-1 py-0.5 font-mono">generate_pptx_deck</code>.
+          / <code className="mx-1 rounded bg-white/70 px-1 py-0.5 font-mono">generate_report</code>.
           <pre className="mt-2 whitespace-pre-wrap rounded-md bg-white p-3 text-xs text-slate-700">
             {session.result?.summary ?? "(no summary returned)"}
           </pre>
@@ -134,7 +152,7 @@ export function ResultsView({
         <div>
           <SectionHeader icon={<ClipboardListIcon className="h-4 w-4" />} title="Extracted asks" />
           <div className="mt-3 space-y-3">
-            {structured.asks.map((ask, i) => (
+            {sortedAsks.map((ask, i) => (
               <AskCard key={i} ask={ask} onToggleKeep={toggleKeep} keptSources={keptSources} />
             ))}
           </div>
@@ -145,7 +163,6 @@ export function ResultsView({
         <DeckPreview
           sessionId={sessionId}
           narrative={structured.deck_narrative}
-          versionCount={structured.deck_history?.length ?? 1}
           onRevised={(updated) => onSessionUpdate?.(updated)}
         />
       )}
@@ -154,20 +171,38 @@ export function ResultsView({
         <SectionHeader icon={<DocumentIcon className="h-4 w-4" />} title="Deliverables" />
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
-            onClick={handleDownloadDeck}
+            onClick={() => handleDownloadDeck("pptx")}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
           >
             <DownloadIcon className="h-4 w-4" />
-            Get deck download link
+            Get PPT download link
           </button>
-          {deckUrl && (
+          {deckUrls.pptx && (
             <a
-              href={deckUrl}
+              href={deckUrls.pptx}
               target="_blank"
               rel="noreferrer"
               className="text-sm font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-800"
             >
               Open generated .pptx
+            </a>
+          )}
+
+          <button
+            onClick={() => handleDownloadDeck("pdf")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            Get PDF download link
+          </button>
+          {deckUrls.pdf && (
+            <a
+              href={deckUrls.pdf}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-800"
+            >
+              Open generated .pdf
             </a>
           )}
 

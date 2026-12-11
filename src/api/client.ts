@@ -132,12 +132,16 @@ export async function getSessions(): Promise<SessionListResponse> {
   return request<SessionListResponse>("/pitch-packs");
 }
 
-export async function getDeckUrl(sessionId: string, apiKey?: string): Promise<DeckUrlResponse> {
+export async function getDeckUrl(
+  sessionId: string,
+  format: "pptx" | "pdf" = "pptx",
+  apiKey?: string,
+): Promise<DeckUrlResponse> {
   if (USE_MOCKS) {
     await sleep(200);
     return { url: MOCK_DECK_URL };
   }
-  return request<DeckUrlResponse>(`/pitch-packs/${sessionId}/deck`, { apiKey });
+  return request<DeckUrlResponse>(`/pitch-packs/${sessionId}/deck?format=${format}`, { apiKey });
 }
 
 export async function getAuditLog(sessionId: string, apiKey?: string): Promise<AuditLogResponse> {

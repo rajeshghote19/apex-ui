@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { PitchPackSession } from "./api/types";
-import { apiBaseUrl, getPitchPack, isMockMode, submitPitchPack, uploadPitchPack } from "./api/client";
+import type { PitchPackSession, StageLogEntry } from "./api/types";
+import { getPitchPack, isMockMode, submitPitchPack, uploadPitchPack } from "./api/client";
 import { UploadForm } from "./components/UploadForm";
 import { ResultsView } from "./components/ResultsView";
 import { AuditLogView } from "./components/AuditLogView";
@@ -16,7 +16,7 @@ export default function App() {
   const [session, setSession] = useState<PitchPackSession | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [stage, setStage] = useState<{ stage?: string; detail?: string } | null>(null);
+  const [stage, setStage] = useState<{ stage?: string; detail?: string; log?: StageLogEntry[] } | null>(null);
   // Split-screen toggle: document workflow stays on the left at all times;
   // toggling this adds the chat panel as a fixed-width right pane rather than
   // replacing the document view with a separate "chat page".
@@ -40,7 +40,7 @@ export default function App() {
       // no-op extra round trip in mock mode, not a behavior change there).
       let result = await getPitchPack(session_id);
       while (result.status === "pending") {
-        setStage({ stage: result.stage, detail: result.stage_detail });
+        setStage({ stage: result.stage, detail: result.stage_detail, log: result.stage_log });
         await sleep(3000);
         result = await getPitchPack(session_id);
       }
@@ -138,20 +138,13 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-8">
-        {isMockMode ? (
+        {isMockMode && (
           <div className="mb-5 flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-medium text-indigo-700">
             <span className="flex h-1.5 w-1.5 rounded-full bg-indigo-500" />
             Mock mode — rendering fixture data, no backend call is made. Set{" "}
             <code className="rounded bg-white/70 px-1 py-0.5 font-mono">VITE_USE_MOCKS=false</code>{" "}
             in <code className="rounded bg-white/70 px-1 py-0.5 font-mono">.env.local</code> to hit
             apex-backend's real API.
-          </div>
-        ) : (
-          <div className="mb-5 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-700">
-            <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Connected — calls hit the real agent at <code className="rounded bg-white/70 px-1 py-0.5 font-mono">{apiBaseUrl}</code>.
-            A real run dispatches 4 specialist agents, Guardrails checks, and deck rendering —
-            expect this to take well over a minute, not the instant mock response.
           </div>
         )}
 
@@ -179,7 +172,7 @@ export default function App() {
                     Running against fixture data…
                   </div>
                 ) : (
-                  <ProgressIndicator stage={stage?.stage} stageDetail={stage?.detail} />
+                  <ProgressIndicator stage={stage?.stage} stageDetail={stage?.detail} stageLog={stage?.log} />
                 )}
               </div>
             )}

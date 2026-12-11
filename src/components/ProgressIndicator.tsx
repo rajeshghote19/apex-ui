@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import type { StageLogEntry } from "../api/types";
 
 // Maps the backend's raw stage event names (main.py's _record_progress) to
 // a fixed checkpoint list. Ask/claim counts aren't known up front, so this
@@ -21,7 +22,15 @@ function stepIndexForStage(stage?: string): number {
   return 0;
 }
 
-export function ProgressIndicator({ stage, stageDetail }: { stage?: string; stageDetail?: string }) {
+export function ProgressIndicator({
+  stage,
+  stageDetail,
+  stageLog,
+}: {
+  stage?: string;
+  stageDetail?: string;
+  stageLog?: StageLogEntry[];
+}) {
   const activeIndex = stepIndexForStage(stage);
   // Circle columns are "auto" width (sized to the circle itself); line
   // columns are "1fr" (share remaining space). Two full rows of cells are
@@ -33,7 +42,7 @@ export function ProgressIndicator({ stage, stageDetail }: { stage?: string; stag
 
   return (
     <div>
-      <div className="grid items-center" style={{ gridTemplateColumns: columns }}>
+      <div className="grid items-center justify-items-center" style={{ gridTemplateColumns: columns }}>
         {STEPS.map((step, i) => (
           <Fragment key={step.key}>
             <span
@@ -65,7 +74,20 @@ export function ProgressIndicator({ stage, stageDetail }: { stage?: string; stag
           </Fragment>
         ))}
       </div>
-      {stageDetail && <p className="mt-3 truncate text-xs text-slate-500">{stageDetail}</p>}
+      {stageLog && stageLog.length > 0 ? (
+        // Shows every recent line, not just the latest — once concurrent work
+        // (e.g. check_grounding_batch) is running, several lines can land in
+        // quick succession, and a single overwritten line would hide that.
+        <ul className="mt-3 max-h-32 space-y-0.5 overflow-y-auto rounded-md bg-slate-50 p-2 font-mono text-[11px] leading-tight text-slate-500">
+          {stageLog.slice(-20).map((entry, i) => (
+            <li key={i} className="truncate">
+              {entry.detail || entry.stage}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        stageDetail && <p className="mt-3 truncate text-xs text-slate-500">{stageDetail}</p>
+      )}
     </div>
   );
 }

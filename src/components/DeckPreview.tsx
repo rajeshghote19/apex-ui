@@ -40,18 +40,16 @@ function narrativeToSlides(narrative: DeckNarrative) {
 
 /** Deck preview (slide-by-slide, text-only — matching PRD.md's "functional
  * deck generation is in scope; design polish is not") plus a prompt box that
- * asks the agent to revise the deck via its existing `generate_pptx_deck`
+ * asks the agent to revise the deck via its existing `generate_report`
  * re-call path (main.py's system prompt) and re-polls until the new version
  * lands in `deck_history`. */
 export function DeckPreview({
   sessionId,
   narrative,
-  versionCount,
   onRevised,
 }: {
   sessionId: string;
   narrative: DeckNarrative;
-  versionCount: number;
   onRevised: (session: Awaited<ReturnType<typeof getPitchPack>>) => void;
 }) {
   const [prompt, setPrompt] = useState("");
@@ -86,16 +84,11 @@ export function DeckPreview({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-card">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
-            <PresentationIcon className="h-4 w-4" />
-          </span>
-          Deck preview
-        </div>
-        <span className="text-xs font-medium text-slate-400">
-          Version {versionCount} of {versionCount}
+      <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-indigo-50 text-indigo-600">
+          <PresentationIcon className="h-4 w-4" />
         </span>
+        Deck preview
       </div>
 
       <div className="mt-3 flex gap-3 overflow-x-auto pb-2">

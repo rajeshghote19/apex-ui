@@ -156,7 +156,14 @@ export const MOCK_DECK_NARRATIVE = {
 
 MOCK_PITCH_PACK.deck_narrative = MOCK_DECK_NARRATIVE;
 MOCK_PITCH_PACK.deck_history = [
-  { deck_path: "pitch-pack-mock.pptx", deck_s3_key: "decks/mock-session-1/pitch-pack-mock.pptx", generated_at: 1796930980.1, narrative: MOCK_DECK_NARRATIVE },
+  {
+    pptx_path: "pitch-pack-mock.pptx",
+    pdf_path: "pitch-pack-mock.pdf",
+    pptx_s3_key: "reports/mock-session-1/pitch-pack-mock.pptx",
+    pdf_s3_key: "reports/mock-session-1/pitch-pack-mock.pdf",
+    generated_at: 1796930980.1,
+    narrative: MOCK_DECK_NARRATIVE,
+  },
 ];
 
 export const MOCK_EXPERTS = [
